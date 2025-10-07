@@ -1,0 +1,293 @@
+[
+  {
+    "name": "Competitive Intelligence Alert System",
+    "description": "Get immediate Slack notifications when competitor content changes",
+    "steps": [
+      {
+        "step": 1,
+        "app": "Webhooks by Zapier",
+        "action": "Catch Hook",
+        "description": "Receive webhook from competitive intelligence scraper",
+        "config": {
+          "webhook_url": "https://hooks.zapier.com/hooks/catch/YOUR_ID/",
+          "sample_data": {
+            "summary": "3 changes detected across 2 sites",
+            "totalChanges": 3,
+            "hasChanges": true,
+            "sites": [
+              {
+                "siteName": "TaxPlanIQ",
+                "siteUrl": "https://taxplaniq.com",
+                "pages": [
+                  {
+                    "pageName": "Homepage",
+                    "changes": [
+                      {
+                        "type": "addition",
+                        "contentType": "headlines",
+                        "content": "New AI-Powered Tax Planning Features"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "step": 2,
+        "app": "Filter by Zapier",
+        "action": "Only continue if...",
+        "description": "Only proceed if changes were actually detected",
+        "config": {
+          "conditions": [
+            {
+              "field": "hasChanges",
+              "operator": "is true"
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "app": "Slack",
+        "action": "Send Channel Message",
+        "description": "Send alert to competitive intelligence Slack channel",
+        "config": {
+          "channel": "#competitive-intel",
+          "message": "🚨 *Competitive Intelligence Alert*\n\n{{summary}}\n\n*Sites with changes:*\n{{#each sites}}\n• {{siteName}} ({{siteUrl}})\n{{/each}}\n\nView details: http://localhost:3000/api/status",
+          "username": "CompetitorBot"
+        }
+      }
+    ],
+    "trigger_frequency": "Real-time via webhook"
+  },
+  {
+    "name": "Pricing Changes Tracker",
+    "description": "Track competitor pricing changes in Google Sheets",
+    "steps": [
+      {
+        "step": 1,
+        "app": "Webhooks by Zapier",
+        "action": "Catch Hook",
+        "description": "Receive webhook from competitive intelligence scraper",
+        "config": {
+          "webhook_url": "https://hooks.zapier.com/hooks/catch/YOUR_ID/"
+        }
+      },
+      {
+        "step": 2,
+        "app": "Filter by Zapier",
+        "action": "Only continue if...",
+        "description": "Only continue for pricing-related changes",
+        "config": {
+          "conditions": [
+            {
+              "field": "sites.pages.changes.contentType",
+              "operator": "contains",
+              "value": "pricing"
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "app": "Google Sheets",
+        "action": "Create Spreadsheet Row",
+        "description": "Log pricing changes to spreadsheet",
+        "config": {
+          "spreadsheet": "Competitive Pricing Tracker",
+          "worksheet": "Price Changes",
+          "columns": {
+            "A": "{{timestamp}}",
+            "B": "{{sites.0.siteName}}",
+            "C": "{{sites.0.pages.0.pageName}}",
+            "D": "{{sites.0.pages.0.changes.0.previousContent}}",
+            "E": "{{sites.0.pages.0.changes.0.newContent}}",
+            "F": "{{sites.0.pages.0.changes.0.type}}"
+          }
+        }
+      },
+      {
+        "step": 4,
+        "app": "Email by Zapier",
+        "action": "Send Outbound Email",
+        "description": "Email pricing change alert to stakeholders",
+        "config": {
+          "to": "marketing@company.com, sales@company.com",
+          "subject": "Pricing Change Alert: {{sites.0.siteName}}",
+          "body": "A pricing change has been detected on {{sites.0.siteName}}.\n\nPage: {{sites.0.pages.0.pageName}}\nChange Type: {{sites.0.pages.0.changes.0.type}}\nPrevious: {{sites.0.pages.0.changes.0.previousContent}}\nNew: {{sites.0.pages.0.changes.0.newContent}}\n\nTimestamp: {{timestamp}}\n\nView full details: {{sites.0.siteUrl}}"
+        }
+      }
+    ],
+    "trigger_frequency": "Real-time via webhook"
+  },
+  {
+    "name": "Feature Announcements Monitor",
+    "description": "Track new feature announcements and create Trello cards for analysis",
+    "steps": [
+      {
+        "step": 1,
+        "app": "Webhooks by Zapier",
+        "action": "Catch Hook",
+        "description": "Receive webhook from competitive intelligence scraper"
+      },
+      {
+        "step": 2,
+        "app": "Filter by Zapier",
+        "action": "Only continue if...",
+        "description": "Filter for feature-related content changes",
+        "config": {
+          "conditions": [
+            {
+              "field": "sites.pages.changes.contentType",
+              "operator": "is in",
+              "value": "features,headlines"
+            },
+            {
+              "field": "sites.pages.changes.type",
+              "operator": "exactly matches",
+              "value": "addition"
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "app": "Trello",
+        "action": "Create Card",
+        "description": "Create analysis card for new features",
+        "config": {
+          "board": "Competitive Analysis",
+          "list": "New Features to Analyze",
+          "name": "{{sites.0.siteName}} - New {{sites.0.pages.0.changes.0.contentType}}",
+          "description": "**Site:** {{sites.0.siteName}}\n**Page:** {{sites.0.pages.0.pageName}}\n**Content Type:** {{sites.0.pages.0.changes.0.contentType}}\n**New Content:**\n{{sites.0.pages.0.changes.0.content}}\n\n**Source:** {{sites.0.siteUrl}}\n**Detected:** {{timestamp}}",
+          "due_date": "{{timestamp + 7 days}}",
+          "labels": ["competitive-intel", "new-feature"]
+        }
+      },
+      {
+        "step": 4,
+        "app": "Slack",
+        "action": "Send Direct Message",
+        "description": "Notify product manager",
+        "config": {
+          "user": "@product-manager",
+          "message": "New feature detected on {{sites.0.siteName}}! 🎯\n\n{{sites.0.pages.0.changes.0.content}}\n\nTrello card created for analysis. Please review by {{timestamp + 7 days}}."
+        }
+      }
+    ],
+    "trigger_frequency": "Real-time via webhook"
+  },
+  {
+    "name": "Weekly Competitive Summary Report",
+    "description": "Generate weekly summary reports of all competitive changes",
+    "steps": [
+      {
+        "step": 1,
+        "app": "Schedule by Zapier",
+        "action": "Every Week",
+        "description": "Trigger weekly on Monday mornings",
+        "config": {
+          "schedule": "Every Monday at 9:00 AM"
+        }
+      },
+      {
+        "step": 2,
+        "app": "Webhooks by Zapier",
+        "action": "GET",
+        "description": "Fetch latest competitive intelligence data",
+        "config": {
+          "url": "http://localhost:3000/api/status",
+          "method": "GET",
+          "headers": {
+            "Authorization": "Bearer YOUR_API_KEY"
+          }
+        }
+      },
+      {
+        "step": 3,
+        "app": "Google Docs",
+        "action": "Create Document from Template",
+        "description": "Generate weekly report document",
+        "config": {
+          "template": "Weekly Competitive Intelligence Report Template",
+          "title": "Competitive Intelligence Report - Week of {{date}}",
+          "placeholders": {
+            "week_date": "{{date}}",
+            "total_changes": "{{totalChangeFiles}}",
+            "latest_scrape": "{{latestScrapeTime}}",
+            "summary": "Generated automatically from competitive intelligence data"
+          }
+        }
+      },
+      {
+        "step": 4,
+        "app": "Email by Zapier",
+        "action": "Send Outbound Email",
+        "description": "Send weekly report to stakeholders",
+        "config": {
+          "to": "executives@company.com, marketing@company.com",
+          "subject": "Weekly Competitive Intelligence Report - {{date}}",
+          "body": "Please find attached this week's competitive intelligence report.\n\nKey metrics:\n- Total changes tracked: {{totalChangeFiles}}\n- Last data update: {{latestScrapeTime}}\n- Active monitoring: 4 competitor sites\n\nThe full report document has been shared with your team.\n\nBest regards,\nCompetitive Intelligence System"
+        }
+      }
+    ],
+    "trigger_frequency": "Weekly on Mondays at 9:00 AM"
+  },
+  {
+    "name": "High-Priority Immediate Alerts",
+    "description": "Immediate phone/SMS alerts for high-impact changes",
+    "steps": [
+      {
+        "step": 1,
+        "app": "Webhooks by Zapier",
+        "action": "Catch Hook",
+        "description": "Receive webhook from competitive intelligence scraper"
+      },
+      {
+        "step": 2,
+        "app": "Filter by Zapier",
+        "action": "Only continue if...",
+        "description": "Filter for high-priority changes only",
+        "config": {
+          "conditions": [
+            {
+              "field": "totalChanges",
+              "operator": "greater than",
+              "value": "5"
+            },
+            {
+              "operator": "OR",
+              "field": "sites.pages.changes.contentType",
+              "operator": "exactly matches",
+              "value": "pricing"
+            }
+          ]
+        }
+      },
+      {
+        "step": 3,
+        "app": "SMS by Zapier",
+        "action": "Send SMS",
+        "description": "Send SMS alert to key personnel",
+        "config": {
+          "to": "+1234567890",
+          "message": "🚨 HIGH PRIORITY: {{totalChanges}} competitive changes detected. {{summary}} - Check Slack #competitive-intel for details."
+        }
+      },
+      {
+        "step": 4,
+        "app": "Phone by Zapier",
+        "action": "Send Phone Call",
+        "description": "Call key stakeholder for critical pricing changes",
+        "config": {
+          "to": "+1234567890",
+          "message": "Critical competitive intelligence alert. {{summary}}. Please check your email and Slack for detailed information."
+        }
+      }
+    ],
+    "trigger_frequency": "Real-time via webhook (high-priority only)"
+  }
+]
